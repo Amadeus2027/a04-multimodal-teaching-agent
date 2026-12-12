@@ -7,8 +7,6 @@ import pickle
 import re
 import uuid
 
-import faiss
-
 
 class LocalRAGService:
     """Hybrid local RAG with vector search, lexical fallback, and lightweight reranking."""
@@ -20,18 +18,28 @@ class LocalRAGService:
         "the", "and", "for", "with", "from", "this", "that", "into", "using",
     }
 
-    def __init__(self, vector_dir: Path):
+    def __init__(self, vector_dir: Path | None):
+        """Pass None for ephemeral lexical search without FAISS or model downloads."""
         self.vector_dir = vector_dir
-        self.index_path = vector_dir / "knowledge.faiss"
-        self.meta_path = vector_dir / "metadata.pkl"
-        self.fallback_meta_path = vector_dir / "metadata_fallback.pkl"
-        self.schema_path = vector_dir / "schema_version.txt"
         self.embedding_model = None
         self.dimension = 384
         self._embedding_load_attempted = False
         self._logger = logging.getLogger(__name__)
         self.global_session_id = "__global_kb__"
 
+        if vector_dir is None:
+            self.index = None
+            self.metadata = []
+            self.fallback_metadata = []
+            return
+
+        import faiss
+
+        self._faiss = faiss
+        self.index_path = vector_dir / "knowledge.faiss"
+        self.meta_path = vector_dir / "metadata.pkl"
+        self.fallback_meta_path = vector_dir / "metadata_fallback.pkl"
+        self.schema_path = vector_dir / "schema_version.txt"
         self._ensure_store_schema()
 
         self.index = self._load_or_create_index()
@@ -48,6 +56,8 @@ class LocalRAGService:
         self.schema_path.write_text(self.SCHEMA_VERSION, encoding="utf-8")
 
     def _ensure_embedding_model(self):
+        if self.index is None:
+            return False
         if self.embedding_model is not None:
             return True
         if self._embedding_load_attempted:
@@ -66,10 +76,10 @@ class LocalRAGService:
 
     def _load_or_create_index(self):
         if self.index_path.exists():
-            index = faiss.read_index(str(self.index_path))
+            index = self._faiss.read_index(str(self.index_path))
             self.dimension = index.d
             return index
-        return faiss.IndexFlatIP(self.dimension)
+        return self._faiss.IndexFlatIP(self.dimension)
 
     def _load_metadata(self):
         if self.meta_path.exists():
@@ -84,7 +94,9 @@ class LocalRAGService:
         return []
 
     def _persist(self):
-        faiss.write_index(self.index, str(self.index_path))
+        if self.index is None:
+            return
+        self._faiss.write_index(self.index, str(self.index_path))
         with open(self.meta_path, "wb") as file:
             pickle.dump(self.metadata, file)
         with open(self.fallback_meta_path, "wb") as file:
@@ -303,7 +315,7 @@ class LocalRAGService:
         ranked = {}
         vector_results = []
 
-        if self.index.ntotal > 0:
+        if self.index is not None and self.index.ntotal > 0:
             query_embedding = self._embed([query_text])
             if query_embedding is not None:
                 scores, indices = self.index.search(query_embedding, min(max(top_k * 6, 20), self.index.ntotal))
