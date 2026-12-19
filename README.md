@@ -2,7 +2,7 @@
 
 面向高等数学备课的检索增强生成（RAG）项目。教师上传讲义、说明教学目标后，系统从**当前会话资料**与**全局教材库**中选取片段，用它们组织教学内容，再生成 PPTX 课件或 DOCX 教案。
 
-[检索原理与算例](docs/rag.md) · [检索源码](services/rag_service.py) · [演示提示词](showcase_prompts_ab.txt) · [版本记录](CHANGELOG.md) · [Ask Zread](https://zread.ai/Amadeus2027/a04-multimodal-teaching-agent)
+[项目讲解与技术答辩清单](docs/rag-qa.md) · [检索原理与算例](docs/rag.md) · [检索源码](services/rag_service.py) · [演示提示词](showcase_prompts_ab.txt) · [版本记录](CHANGELOG.md) · [Ask Zread](https://zread.ai/Amadeus2027/a04-multimodal-teaching-agent)
 
 ## RAG 的五个设计选择
 
